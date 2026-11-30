@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 246 247 251;
+  --surface: 255 255 255;
+  --muted: 241 243 248;
+  --border: 228 231 239;
+  --fg: 17 20 33;
+  --subtle: 100 107 128;
+  --primary: 109 93 252;
+  --primary-fg: 255 255 255;
+  --primary-soft: 238 236 255;
+  --success: 22 163 74;
+  --warning: 217 119 6;
+  --danger: 220 38 38;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 12 13 20;
+  --surface: 22 24 34;
+  --muted: 31 34 47;
+  --border: 44 48 64;
+  --fg: 236 238 245;
+  --subtle: 148 154 176;
+  --primary: 139 126 255;
+  --primary-fg: 255 255 255;
+  --primary-soft: 41 37 76;
+  --success: 74 222 128;
+  --warning: 251 191 36;
+  --danger: 248 113 113;
+  color-scheme: dark;
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-bg text-fg font-sans antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+html[lang="ar"] body { @apply font-arabic; }
+
+.scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { @apply bg-border rounded-full; }
+
+.prose-chat p { margin: 0.25rem 0; }
+.prose-chat ul { list-style: disc; padding-inline-start: 1.25rem; margin: 0.25rem 0; }
+.prose-chat ol { list-style: decimal; padding-inline-start: 1.25rem; margin: 0.25rem 0; }
+.prose-chat strong { font-weight: 600; }
+.prose-chat h1, .prose-chat h2, .prose-chat h3 { font-weight: 600; margin: 0.5rem 0 0.25rem; }
+.prose-chat table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.85em; }
+.prose-chat th, .prose-chat td { border: 1px solid rgb(var(--border)); padding: 0.25rem 0.5rem; }
+.prose-chat code { @apply bg-muted rounded px-1; }
+
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
