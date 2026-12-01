@@ -1,0 +1,45 @@
+name: Backup
+
+# Daily encrypted backup of all data, kept 30 days as a workflow artifact.
+# Restore: download the artifact, run  gpg -d my-brain-YYYY-MM-DD.json.gpg > backup.json
+# then open the app > Settings > Restore from backup.
+on:
+  schedule:
+    - cron: "30 1 * * *"   # ~03:30-04:30 Cairo time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Export data
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          for i in 1 2 3 4; do
+            code=$(curl -s -o backup.json -w "%{http_code}" --max-time 120 "${BACKEND_URL%/}/api/export" -H "X-Cron-Secret: $CRON_SECRET" || true)
+            if [ "$code" = "200" ]; then echo "Exported $(wc -c < backup.json) bytes"; exit 0; fi
+            echo "Attempt $i: HTTP $code"; sleep 20
+          done
+          exit 1
+
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$BACKUP_PASSPHRASE" ]; then echo "::error::Set the BACKUP_PASSPHRASE secret"; rm -f backup.json; exit 1; fi
+          name="my-brain-$(date -u +%F).json.gpg"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 -o "$name" backup.json
+          rm -f backup.json
+          echo "FILE=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: my-brain-backup-${{ github.run_number }}
+          path: ${{ env.FILE }}
+          retention-days: 30
