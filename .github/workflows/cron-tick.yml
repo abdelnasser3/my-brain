@@ -1,0 +1,40 @@
+name: Cron tick
+
+# Sends due reminders and the weekly/monthly reports. Also keeps the free
+# Supabase database awake.
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # every 10 minutes (GitHub may delay runs a few minutes)
+    - cron: "0 3 * * 1"      # weekly keep-alive (see last step)
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Call backend
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$BACKEND_URL" ] || [ -z "$CRON_SECRET" ]; then echo "::error::Set BACKEND_URL and CRON_SECRET secrets"; exit 1; fi
+          for i in 1 2 3 4; do
+            code=$(curl -s -o out.json -w "%{http_code}" --max-time 90 -X POST "${BACKEND_URL%/}/api/cron/tick" -H "X-Cron-Secret: $CRON_SECRET" || true)
+            if [ "$code" = "200" ]; then cat out.json; echo; exit 0; fi
+            echo "Attempt $i: HTTP $code (server may be waking up)"; sleep 20
+          done
+          exit 1
+
+      - name: Keep scheduled workflows enabled
+        # GitHub disables scheduled workflows in repos with no commits for 60 days.
+        if: github.event.schedule == '0 3 * * 1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow enable cron-tick.yml --repo "$GITHUB_REPOSITORY" || true
+          gh workflow enable backup.yml --repo "$GITHUB_REPOSITORY" || true
