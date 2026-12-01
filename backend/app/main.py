@@ -1,4 +1,5 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -30,6 +31,27 @@ def check_production_secrets() -> None:
         problems.append("CRON_SECRET must be a long random string")
     if problems:
         raise RuntimeError("Refusing to start: " + "; ".join(problems))
+
+
+def prepare_serverless() -> None:
+    """Vercel has no start command, so do what Render's start command did: migrate, check, seed."""
+    from alembic import command
+    from alembic.config import Config
+
+    here = Path(__file__).resolve().parents[1]
+    cfg = Config(str(here / "alembic.ini"))
+    cfg.set_main_option("script_location", str(here / "alembic"))
+    command.upgrade(cfg, "head")
+    check_production_secrets()
+    db = SessionLocal()
+    try:
+        seed_categories(db)
+    finally:
+        db.close()
+
+
+if os.environ.get("VERCEL"):
+    prepare_serverless()
 
 
 @asynccontextmanager
